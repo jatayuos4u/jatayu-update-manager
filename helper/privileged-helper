@@ -1,5 +1,7 @@
 #!/usr/bin/python3
 """Polkit-protected APT actions. Only fixed commands; no shell interpretation."""
+from contextlib import contextmanager
+import fcntl
 import os
 import re
 import subprocess
@@ -10,6 +12,78 @@ APT = '/usr/bin/apt-get'
 ENV = {'PATH': '/usr/sbin:/usr/bin:/sbin:/bin',
        'LANG': 'C.UTF-8', 'LC_ALL': 'C.UTF-8',
        'DEBIAN_FRONTEND': 'noninteractive', 'HOME': '/root'}
+
+# Debian APT/dpkg frontend advisory lock. Never delete or truncate lock files.
+FRONTEND_LOCK = '/var/lib/dpkg/lock-frontend'
+BUSY_EXIT = 5
+HELPER = '/usr/lib/jatayu-update-manager/privileged-helper'
+
+
+@contextmanager
+def locked_package_lists():
+    """Serialize against APT refresh while APT owns the dpkg frontend lock."""
+    import apt_pkg
+    apt_pkg.init_config()
+    lists = apt_pkg.config.find_dir('Dir::State::lists')
+    path = os.path.join(lists, 'lock')
+    fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o640)
+    try:
+        fcntl.lockf(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+    finally:
+        os.close(fd)
+
+
+def check_plan(digest):
+    try:
+        current = preview()
+    except (OSError, subprocess.TimeoutExpired, SimulationError) as exc:
+        print('Upgrade blocked: ' + str(exc), file=sys.stderr)
+        return 3
+    if current.digest != digest:
+        print('APT upgrade plan changed since confirmation. Refresh and review again.', file=sys.stderr)
+        return 4
+    return 0
+
+
+def upgrade(digest):
+    # APT resolves its plan after taking its own frontend lock. Its pre-install
+    # hook revalidates inside that lock, before any package changes. Hold the
+    # lists lock across both planning and execution so refresh cannot replace
+    # the repository indexes between those two resolutions.
+    hook = f'{HELPER} verify-plan {digest}'
+    command = [APT, '-y', '--with-new-pkgs', '--no-remove', 'upgrade',
+               '-o', 'DPkg::Lock::Timeout=0',
+               '-o', 'APT::Install::Pre-Invoke::=' + hook,
+               '-o', 'APT::Get::Fix-Missing=false',
+               '-o', 'Dpkg::Use-Pty=0',
+               '-o', 'Dpkg::Options::=--force-confold']
+    try:
+        with locked_package_lists():
+            status = check_plan(digest)
+            if status:
+                return status
+            return subprocess.run(command, env=ENV, cwd='/', check=False).returncode
+    except OSError as exc:
+        print(f'Upgrade blocked: cannot lock package lists or execute APT: {exc}', file=sys.stderr)
+        return BUSY_EXIT
+
+
+
+def frontend_available(lock_path=FRONTEND_LOCK):
+    """Fail closed when another dpkg frontend owns the advisory lock.
+
+    This is a *preflight guard*, not a durable lock held across the upgrade.
+    Holding it while invoking apt-get would deadlock with APT's own lock
+    acquisition. Atomic preview/commit still needs a supervised backend.
+    """
+    try:
+        with open(lock_path, 'r+b') as lock:
+            fcntl.lockf(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.lockf(lock, fcntl.LOCK_UN)
+    except (OSError, PermissionError):
+        return False
+    return True
 
 def preview():
     command = [APT, '-s', '--with-new-pkgs', '--no-remove', 'upgrade']
@@ -25,19 +99,17 @@ def main(argv=None):
         print('Administrator authorization required.', file=sys.stderr)
         return 1
     if args == ['refresh']:
+        if not frontend_available():
+            print('Another package manager is busy, or package lock is unavailable.', file=sys.stderr)
+            return BUSY_EXIT
         command = [APT, 'update', '-o', 'APT::Update::Error-Mode=any', '-o', 'Dpkg::Use-Pty=0']
-    elif len(args) == 2 and args[0] == 'upgrade' and re.fullmatch(r'[a-f0-9]{64}', args[1]):
-        try:
-            current = preview()
-        except (OSError, subprocess.TimeoutExpired, SimulationError) as exc:
-            print('Upgrade blocked: ' + str(exc), file=sys.stderr)
-            return 3
-        if current.digest != args[1]:
-            print('APT upgrade plan changed since confirmation. Refresh and review again.', file=sys.stderr)
-            return 4
-        command = [APT, '-y', '--with-new-pkgs', '--no-remove', 'upgrade',
-                   '-o', 'Dpkg::Use-Pty=0',
-                   '-o', 'Dpkg::Options::=--force-confold']
+    elif len(args) == 2 and re.fullmatch(r'[a-f0-9]{64}', args[1]):
+        if args[0] == 'verify-plan':
+            return check_plan(args[1])
+        if args[0] == 'upgrade':
+            return upgrade(args[1])
+        print('Invalid action or transaction fingerprint.', file=sys.stderr)
+        return 2
     else:
         print('Invalid action or transaction fingerprint.', file=sys.stderr)
         return 2
