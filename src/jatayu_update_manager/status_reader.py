@@ -109,7 +109,7 @@ def check_worker_unit(identifier, runner=subprocess.run):
     if not _ID.fullmatch(identifier):
         raise InvalidStatus('Invalid transaction ID')
     unit = 'jatayu-update-' + identifier + '.service'
-    argv = [SYSTEMCTL, '--system', '--no-pager', 'show',
+    argv = [SYSTEMCTL, '--system', '--no-pager', 'show', '--all',
             '--property=LoadState', '--property=ActiveState',
             '--property=ExecStart', unit]
     try:
@@ -126,24 +126,26 @@ def check_worker_unit(identifier, runner=subprocess.run):
             if not separator or key in fields:
                 return 'unknown'
             fields[key] = value
-        if set(fields) != {'LoadState', 'ActiveState', 'ExecStart'}:
+        if set(fields) not in ({'LoadState', 'ActiveState'},
+                               {'LoadState', 'ActiveState', 'ExecStart'}):
             return 'unknown'
     except UnicodeDecodeError:
         return 'unknown'
     if fields['LoadState'] == 'not-found':
         # systemd --collect removes transient units after they finish.
         # Accept a missing unit only when systemctl explicitly returned
-        # a consistent unloaded, inactive record. Some versions return 1.
+        # a consistent unloaded, inactive record. A collected unit may omit
+        # the service-specific ExecStart property. Some versions return 1.
         if (result.returncode in (0, 1) and
                 fields['ActiveState'] == 'inactive' and
-                not fields['ExecStart'].strip()):
+                not fields.get('ExecStart', '').strip()):
             return 'inactive'
         return 'unknown'
     if result.returncode != 0 or fields['LoadState'] != 'loaded':
         return 'unknown'
     # Check the actual configured executable and argv, not merely whether
     # these strings appear somewhere in unrelated systemd metadata.
-    execstart = fields['ExecStart']
+    execstart = fields.get('ExecStart', '')
     expected_prefix = 'path=' + WORKER + ' ; argv[]=' + WORKER + ' ' + identifier + ' '
     if expected_prefix not in execstart:
         return 'unknown'

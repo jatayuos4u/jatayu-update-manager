@@ -126,6 +126,13 @@ class StatusReaderTests(unittest.TestCase):
                 runner = Mock(return_value=Mock(returncode=returncode, stdout=output))
                 self.assertEqual(s.check_worker_unit(identifier, runner), 'inactive')
 
+    def test_collected_unit_can_omit_exec_start(self):
+        from unittest.mock import Mock
+        runner = Mock(return_value=Mock(
+            returncode=1, stdout=b'LoadState=not-found\nActiveState=inactive\n'))
+        self.assertEqual(s.check_worker_unit('a' * 32, runner), 'inactive')
+        self.assertIn('--all', runner.call_args.args[0])
+
     def test_systemctl_failure_cannot_be_treated_as_collected_unit(self):
         from unittest.mock import Mock
         identifier = 'a' * 32

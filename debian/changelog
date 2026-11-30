@@ -1,3 +1,10 @@
+jatayu-update-manager (1.2.4-1) unstable; urgency=medium
+
+  * Allow a subsequent update check after systemd collects the previous worker
+    and reports it explicitly inactive without an ExecStart property.
+
+ -- JatayuOS Team <maintainers@jatayuos.in>  Mon, 30 Nov 2026 14:20:00 +0530
+
 jatayu-update-manager (1.2.3-1) unstable; urgency=medium
 
   * Release the tested 1.2.3 release candidate as stable.

@@ -1,17 +1,17 @@
 # Jatayu Update Manager
 
-**Jatayu Update Manager 1.2.3** is a graphical APT update manager for [JatayuOS](https://jatayuos.in), based on Debian 13 Trixie and KDE Plasma.
+**Jatayu Update Manager 1.2.4** is a graphical APT update manager for [JatayuOS](https://jatayuos.in), based on Debian 13 Trixie and KDE Plasma.
 
 ## Download and install
 
-- [Jatayu Update Manager 1.2.3 Debian package](https://github.com/jatayuos4u/jatayu-update-manager/releases/download/v1.2.3/jatayu-update-manager_1.2.3-1_all.deb)
-- [Release notes and SHA-256 checksums](https://github.com/jatayuos4u/jatayu-update-manager/releases/tag/v1.2.3)
+- [Jatayu Update Manager 1.2.4 Debian package](https://github.com/jatayuos4u/jatayu-update-manager/releases/download/v1.2.4/jatayu-update-manager_1.2.4-1_all.deb)
+- [Release notes and SHA-256 checksums](https://github.com/jatayuos4u/jatayu-update-manager/releases/tag/v1.2.4)
 
 From the download folder:
 
 ```bash
 sha256sum -c SHA256SUMS
-sudo apt install ./jatayu-update-manager_1.2.3-1_all.deb
+sudo apt install ./jatayu-update-manager_1.2.4-1_all.deb
 ```
 
 ## Features
@@ -38,7 +38,7 @@ sudo apt install --no-install-recommends build-essential debhelper dh-python dpk
 dpkg-buildpackage -us -uc -b
 ```
 
-The package is written to the parent directory, e.g. `../jatayu-update-manager_1.2.3-1_all.deb`.
+The package is written to the parent directory, e.g. `../jatayu-update-manager_1.2.4-1_all.deb`.
 
 ## Test and run from source
 

@@ -2,9 +2,6 @@ name: Publish Jatayu Update Manager 1.2.3
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: [debian/changelog, .github/workflows/publish-1.2.3.yml]
 
 permissions:
   contents: read
