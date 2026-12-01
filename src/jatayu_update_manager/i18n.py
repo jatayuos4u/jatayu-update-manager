@@ -1,5 +1,6 @@
 STRINGS = {
 'en': {
+ 'progress_refreshing':'Refreshing package lists', 'progress_downloading':'Downloading updates', 'progress_installing':'Installing and configuring packages', 'updates_installed':'Updates installed successfully.', 'update_check_completed':'Update check completed.',
  'recover_previous_transaction':'Recover previous transaction', 'recovery_auth_warning':'Look up your previous transaction ID with administrator authentication? This only restores a locator; it does not confirm an update succeeded.', 'recovery_failed':'Recovery was canceled, unavailable, or could not be verified. No update was started.',
  'supervised_start':'Developer: supervised refresh (experimental)', 'supervised_previous':'A previous supervised transaction is still tracked. Review its status before starting another.', 'supervised_confirm':'Experimental systemd-supervised APT refresh. Requires administrator authentication. Not tested for production. Start?', 'supervised_launch_failed':'Supervised transaction was not started or its ID could not be verified. Inspect system logs before retrying.',
  'transaction_running_confirmed':'The systemd worker is active. APT progress and final package integrity are not yet independently confirmed.',
@@ -24,6 +25,7 @@ STRINGS = {
  'error':'Error', 'info':'Information', 'history_missing':'APT history is unavailable.'
 },
 'hi': {
+ 'progress_refreshing':'पैकेज सूचियाँ रीफ़्रेश हो रही हैं', 'progress_downloading':'अपडेट डाउनलोड हो रहे हैं', 'progress_installing':'पैकेज इंस्टॉल और कॉन्फ़िगर हो रहे हैं', 'updates_installed':'अपडेट सफलतापूर्वक इंस्टॉल हुए।', 'update_check_completed':'अपडेट की जाँच पूरी हुई।',
  'recover_previous_transaction':'पिछला लेन-देन पुनर्प्राप्त करें', 'recovery_auth_warning':'क्या प्रशासक अनुमति देकर पिछले अपडेट की पहचान देखें? इससे केवल पहचान मिलती है; अपडेट की सफलता की पुष्टि नहीं होती।', 'recovery_failed':'रिकवरी रद्द हुई, उपलब्ध नहीं थी या सत्यापित नहीं हो सकी। कोई अपडेट शुरू नहीं हुआ।',
  'supervised_start':'डेवलपर: पर्यवेक्षित रिफ्रेश (प्रयोगात्मक)', 'supervised_previous':'पिछले पर्यवेक्षित अपडेट का रिकॉर्ड मौजूद है। नया शुरू करने से पहले उसकी स्थिति देखें।', 'supervised_confirm':'प्रयोगात्मक systemd-संचालित APT रिफ्रेश। प्रशासक अनुमति चाहिए। उत्पादन के लिए परीक्षण नहीं हुआ है। शुरू करें?', 'supervised_launch_failed':'पर्यवेक्षित अपडेट शुरू नहीं हुआ या उसकी पहचान सत्यापित नहीं हो सकी। दोबारा प्रयास से पहले सिस्टम लॉग जाँचें।',
  'transaction_running_confirmed':'systemd सेवा सक्रिय है। APT प्रगति और पैकेज की अंतिम स्थिति अभी स्वतंत्र रूप से सत्यापित नहीं हुई है।',

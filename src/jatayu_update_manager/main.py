@@ -42,6 +42,7 @@ class MainWindow(QMainWindow):
         self.recovery_too_large = False
         self.supervised_response = bytearray()
         self.supervised_too_large = False
+        self.last_supervised_progress = None
         self.supervised_timer = QTimer(self)
         self.supervised_timer.setInterval(2000)
         self.supervised_timer.timeout.connect(self.poll_supervised_status)
@@ -543,13 +544,30 @@ class MainWindow(QMainWindow):
             # Status may not exist immediately after systemd-run returned.
             # Do not report completion or clear the ID on a missing record.
             return
+        if self.operation in ('refresh', 'upgrade') and state in (
+                'running_confirmed', 'running_unverified'):
+            progress = record.get('progress')
+            if progress is not None:
+                kind = progress['kind']
+                percent = progress['percent']
+                label = ('progress_installing' if kind == 'pmstatus'
+                         else 'progress_refreshing' if self.operation == 'refresh'
+                         else 'progress_downloading')
+                if kind != self.last_supervised_progress:
+                    self.log.append(self.t(label))
+                    self.last_supervised_progress = kind
+                self.progress.setRange(0, 100)
+                self.progress.setValue(percent)
+                self.status.setText(f'{self.t(label)}… {percent}%')
         if state in ('completed', 'failed', 'interrupted_unknown'):
             self.supervised_timer.stop()
             if self.operation in ('refresh', 'upgrade'):
-                self.log.append(self.supervised_status_text())
                 if state == 'completed':
+                    self.log.append(self.t('updates_installed' if self.operation == 'upgrade'
+                                           else 'update_check_completed'))
                     self.finished(0, QProcess.ExitStatus.NormalExit)
                 else:
+                    self.log.append(self.supervised_status_text())
                     self.finished(record['exit_code'] or 1, QProcess.ExitStatus.CrashExit)
 
     def supervised_status_text(self):
@@ -729,6 +747,7 @@ class MainWindow(QMainWindow):
         # Keep the last locator until a new launch is accepted. Do not let its
         # old terminal record complete the new in-flight operation.
         self.supervised_timer.stop()
+        self.last_supervised_progress = None
         self.busy = True
         self.last_error = None
         self.operation = action
