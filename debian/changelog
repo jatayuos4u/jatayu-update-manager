@@ -1,3 +1,10 @@
+jatayu-update-manager (1.2.5-1) unstable; urgency=medium
+
+  * Show live APT download and installation progress in the desktop app.
+  * Display clear completion messages in English and Hindi.
+
+ -- JatayuOS Team <maintainers@jatayuos.in>  Tue, 01 Dec 2026 09:10:00 +0530
+
 jatayu-update-manager (1.2.4-1) unstable; urgency=medium
 
   * Allow a subsequent update check after systemd collects the previous worker

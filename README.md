@@ -1,17 +1,17 @@
 # Jatayu Update Manager
 
-**Jatayu Update Manager 1.2.4** is a graphical APT update manager for [JatayuOS](https://jatayuos.in), based on Debian 13 Trixie and KDE Plasma.
+**Jatayu Update Manager 1.2.5** is a graphical APT update manager for [JatayuOS](https://jatayuos.in), based on Debian 13 Trixie and KDE Plasma.
 
 ## Download and install
 
-- [Jatayu Update Manager 1.2.4 Debian package](https://github.com/jatayuos4u/jatayu-update-manager/releases/download/v1.2.4/jatayu-update-manager_1.2.4-1_all.deb)
-- [Release notes and SHA-256 checksums](https://github.com/jatayuos4u/jatayu-update-manager/releases/tag/v1.2.4)
+- [Jatayu Update Manager 1.2.5 Debian package](https://github.com/jatayuos4u/jatayu-update-manager/releases/download/v1.2.5/jatayu-update-manager_1.2.5-1_all.deb)
+- [Release notes and SHA-256 checksums](https://github.com/jatayuos4u/jatayu-update-manager/releases/tag/v1.2.5)
 
 From the download folder:
 
 ```bash
 sha256sum -c SHA256SUMS
-sudo apt install ./jatayu-update-manager_1.2.4-1_all.deb
+sudo apt install ./jatayu-update-manager_1.2.5-1_all.deb
 ```
 
 ## Features
@@ -38,7 +38,7 @@ sudo apt install --no-install-recommends build-essential debhelper dh-python dpk
 dpkg-buildpackage -us -uc -b
 ```
 
-The package is written to the parent directory, e.g. `../jatayu-update-manager_1.2.4-1_all.deb`.
+The package is written to the parent directory, e.g. `../jatayu-update-manager_1.2.5-1_all.deb`.
 
 ## Test and run from source
 
@@ -54,7 +54,7 @@ python3 -m compileall -q src helper scripts
 - Refresh executes `apt-get update`, and install uses `apt-get -y --with-new-pkgs --no-remove upgrade` via a fixed Polkit helper. The same removal-free plan is used for discovery and preview.
 - This is **not** a full distribution upgrade, Flatpak manager, or security-update classifier.
 - APT may hold back packages. Package listings rely on APT metadata.
-- The displayed progress bar is indeterminate; the operation pane reports the outcome and systemd records worker output.
+- The dashboard shows the current phase and percentage when APT reports them. The operation pane shows phase changes and the outcome, and systemd records detailed worker output.
 - The GUI cannot cancel an ongoing upgrade. Do not kill dpkg during package configuration.
 - History reads only `/var/log/apt/history.log`, not rotated logs.
 - The project does not yet provide an official signed JatayuOS APT package repository.
