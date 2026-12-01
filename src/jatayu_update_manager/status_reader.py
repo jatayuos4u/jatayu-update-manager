@@ -59,7 +59,7 @@ def read_status(identifier, directory=STATE_DIR):
         raise InvalidStatus('Invalid transaction status format') from exc
     if not isinstance(data, dict):
         raise InvalidStatus('Transaction status must be an object')
-    if set(data) != {'id', 'action', 'state', 'exit_code', 'updated_utc', 'boot_id'}:
+    if set(data) - {'progress'} != {'id', 'action', 'state', 'exit_code', 'updated_utc', 'boot_id'}:
         raise InvalidStatus('Transaction status has unexpected fields')
     if data['id'] != identifier or data['action'] not in ('refresh', 'upgrade'):
         raise InvalidStatus('Transaction status identity is invalid')
@@ -80,6 +80,11 @@ def read_status(identifier, directory=STATE_DIR):
     if not isinstance(data['boot_id'], str) or (
             data['boot_id'] != 'unavailable' and not _BOOT.fullmatch(data['boot_id'])):
         raise InvalidStatus('Invalid boot identifier')
+    progress = data.get('progress')
+    if not (isinstance(progress, dict) and set(progress) == {'kind', 'percent'}
+            and progress['kind'] in ('dlstatus', 'pmstatus')
+            and type(progress['percent']) is int and 0 <= progress['percent'] <= 100):
+        data.pop('progress', None)
     return data
 
 

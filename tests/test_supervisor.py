@@ -39,6 +39,22 @@ class SupervisorTests(unittest.TestCase):
             with self.assertRaises(OSError):
                 s.write_status('a' * 32, 'refresh', 'running', directory=link)
 
+    def test_progress_pipe_reports_structured_updates_only(self):
+        from threading import Event
+        reader, writer = os.pipe()
+        try:
+            with os.fdopen(writer, 'wb') as output:
+                output.write(b'private worker output\n'
+                             b'dlstatus:1:25.5:Downloading packages\n'
+                             b'pmstatus:libc6:amd64:43.8:Configuring packages\n')
+            with patch.object(s, 'write_status') as write:
+                s.watch_progress(reader, Event(), 'a' * 32, 'upgrade', s.STATE_DIR)
+                progress = [call.kwargs['progress'] for call in write.call_args_list]
+                self.assertEqual(progress, [{'kind': 'dlstatus', 'percent': 25},
+                                            {'kind': 'pmstatus', 'percent': 43}])
+        finally:
+            os.close(reader)
+
     def test_root_worker_failure_status_is_recorded(self):
         with tempfile.TemporaryDirectory() as tmp, \
              patch.object(s.os, 'geteuid', return_value=0), \

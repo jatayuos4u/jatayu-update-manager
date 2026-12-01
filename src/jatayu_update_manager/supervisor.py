@@ -10,9 +10,12 @@ from datetime import datetime, timezone
 import os
 from pathlib import Path
 import re
+import select
 import stat
 import subprocess
 import tempfile
+from threading import Event, Thread
+from time import monotonic
 import uuid
 
 STATE_DIR = Path('/var/lib/jatayu-update-manager/transactions')
@@ -132,7 +135,7 @@ def single_transaction(directory=STATE_DIR):
         os.close(fd)
 
 
-def write_status(identifier, action, state, exit_code=None, directory=STATE_DIR):
+def write_status(identifier, action, state, exit_code=None, directory=STATE_DIR, progress=None):
     """Atomically replace a bounded, root-created status record."""
     validate_request(identifier, action, '-' if action == 'refresh' else '0' * 64)
     if state not in ('running', 'completed', 'failed'):
@@ -150,6 +153,8 @@ def write_status(identifier, action, state, exit_code=None, directory=STATE_DIR)
     record = {'id': identifier, 'action': action, 'state': state, 'exit_code': exit_code,
               'updated_utc': datetime.now(timezone.utc).isoformat(),
               'boot_id': boot_id()}
+    if progress is not None:
+        record['progress'] = progress
     fd, tmp = tempfile.mkstemp(prefix='.status-', suffix='.tmp', dir=directory)
     try:
         with os.fdopen(fd, 'w', encoding='utf-8') as output:
@@ -258,6 +263,69 @@ def ensure_no_unresolved_transactions(directory=STATE_DIR):
                 raise RuntimeError('Previous transaction remains unresolved')
 
 
+# Expose only APT's machine-readable progress type and a whole percentage.
+# Package script output and free-form APT messages stay in the journal.
+_APT_PROGRESS = re.compile(rb'(dlstatus|pmstatus):[^:\r\n]{0,256}(?::[a-z0-9][a-z0-9-]*)?:(\d{1,3})(?:\.\d+)?:')
+
+
+def watch_progress(fd, stopped, identifier, action, directory):
+    line = bytearray()
+    overflow = False
+    previous = None
+    last_saved = 0
+    while not stopped.is_set():
+        readable, _, _ = select.select([fd], [], [], 0.2)
+        if not readable:
+            continue
+        chunk = os.read(fd, 4096)
+        if not chunk:
+            return
+        for part in re.findall(rb'[^\n]*\n|[^\n]+', chunk):
+            if not overflow and len(line) + len(part) <= 1024:
+                line.extend(part)
+            else:
+                overflow = True
+            if not part.endswith(b'\n'):
+                continue
+            match = None if overflow else _APT_PROGRESS.match(line)
+            if match is not None:
+                kind = match[1].decode('ascii')
+                percent = min(100, int(match[2]))
+            line.clear()
+            overflow = False
+            if match is None:
+                continue
+            current = (kind, percent)
+            now = monotonic()
+            if current != previous and (previous is None or kind != previous[0]
+                                         or now - last_saved >= 1):
+                try:
+                    write_status(identifier, action, 'running', directory=directory,
+                                 progress={'kind': kind, 'percent': percent})
+                except OSError:
+                    # Progress is optional. Keep draining APT's pipe even if
+                    # the status volume is temporarily unable to store it.
+                    continue
+                previous, last_saved = current, now
+
+
+def run_helper(cmd, identifier, action, directory):
+    reader, writer = os.pipe()
+    stopped = Event()
+    monitor = Thread(target=watch_progress,
+                     args=(reader, stopped, identifier, action, directory))
+    monitor.start()
+    try:
+        env = dict(LAUNCH_ENV, JATAYU_APT_STATUS_FD=str(writer))
+        return subprocess.run(cmd, check=False, cwd='/', timeout=None,
+                              env=env, pass_fds=(writer,)).returncode
+    finally:
+        os.close(writer)
+        stopped.set()
+        monitor.join()
+        os.close(reader)
+
+
 def run_worker(identifier, action, digest, directory=STATE_DIR):
     """Launched by systemd, not directly by the user desktop process."""
     if os.geteuid() != 0:
@@ -283,8 +351,7 @@ def run_worker(identifier, action, digest, directory=STATE_DIR):
         write_status(identifier, action, 'running', directory=directory)
         cmd = [HELPER, action] + ([digest] if action == 'upgrade' else [])
         try:
-            result = subprocess.run(cmd, check=False, cwd='/', timeout=None)
-            code = result.returncode
+            code = run_helper(cmd, identifier, action, directory)
         except OSError:
             code = 1
         # Python uses negative exit codes for processes killed by signals;

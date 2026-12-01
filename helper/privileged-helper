@@ -46,6 +46,15 @@ def check_plan(digest):
     return 0
 
 
+def run_apt(command):
+    status_fd = os.environ.get('JATAYU_APT_STATUS_FD', '')
+    if re.fullmatch(r'[0-9]{1,6}', status_fd) and int(status_fd) >= 3:
+        fd = int(status_fd)
+        return subprocess.run(command + ['-o', f'APT::Status-Fd={fd}'],
+                              env=ENV, cwd='/', check=False, pass_fds=(fd,)).returncode
+    return subprocess.run(command, env=ENV, cwd='/', check=False).returncode
+
+
 def upgrade(digest):
     # APT resolves its plan after taking its own frontend lock. Its pre-install
     # hook revalidates inside that lock, before any package changes. Hold the
@@ -63,7 +72,7 @@ def upgrade(digest):
             status = check_plan(digest)
             if status:
                 return status
-            return subprocess.run(command, env=ENV, cwd='/', check=False).returncode
+            return run_apt(command)
     except OSError as exc:
         print(f'Upgrade blocked: cannot lock package lists or execute APT: {exc}', file=sys.stderr)
         return BUSY_EXIT
@@ -114,7 +123,7 @@ def main(argv=None):
         print('Invalid action or transaction fingerprint.', file=sys.stderr)
         return 2
     try:
-        return subprocess.run(command, env=ENV, cwd='/', check=False).returncode
+        return run_apt(command)
     except OSError as exc:
         print(f'Cannot execute APT: {exc}', file=sys.stderr)
         return 1
